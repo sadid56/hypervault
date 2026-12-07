@@ -6,9 +6,9 @@ import { getVersion } from "@tauri-apps/api/app";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 
 const GITHUB_RELEASES_API =
-  "https://api.github.com/repos/sadid56/bakvo/releases?per_page=10";
+  "https://api.github.com/repos/sadid56/HyperVault/releases?per_page=10";
 const GITHUB_RELEASES_LATEST_URL =
-  "https://github.com/sadid56/bakvo/releases/latest";
+  "https://github.com/sadid56/HyperVault/releases/latest";
 
 export interface UpdateInfo {
   version: string;

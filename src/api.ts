@@ -5,10 +5,12 @@ import type {
   AppSettings,
   BackupOptions,
   BackupResult,
+  CloudTarget,
+  CloudTargetInput,
   HistoryItem,
-  LogEvent,
   Profile,
   ProfileInput,
+  ProgressEvent,
   RestoreOptions,
   RestoreResult,
   TestConnectionResult,
@@ -17,6 +19,7 @@ import type {
 
 export const api = {
   detectTools: () => invoke<ToolsStatus>("detect_tools"),
+  installBuiltinTools: () => invoke<ToolsStatus>("install_builtin_tools"),
   getSettings: () => invoke<AppSettings>("get_settings"),
   saveSettings: (settings: AppSettings) =>
     invoke<AppSettings>("save_settings", { settings }),
@@ -28,6 +31,14 @@ export const api = {
     invoke<void>("delete_profile", { profileId }),
   testConnection: (profileId: string) =>
     invoke<TestConnectionResult>("test_connection", { profileId }),
+
+  listCloudTargets: () => invoke<CloudTarget[]>("list_cloud_targets"),
+  saveCloudTarget: (input: CloudTargetInput) =>
+    invoke<CloudTarget>("save_cloud_target", { input }),
+  deleteCloudTarget: (targetId: string) =>
+    invoke<void>("delete_cloud_target", { targetId }),
+  testCloudTarget: (targetId: string) =>
+    invoke<TestConnectionResult>("test_cloud_target", { targetId }),
 
   runBackup: (options: BackupOptions) =>
     invoke<BackupResult>("run_backup", { options }),
@@ -41,10 +52,10 @@ export const api = {
   revealInFileManager: (filePath: string) =>
     invoke<void>("reveal_in_file_manager", { filePath }),
 
-  onBackupLog: (cb: (ev: LogEvent) => void): Promise<UnlistenFn> =>
-    listen<LogEvent>("backup:log", (e) => cb(e.payload)),
-  onRestoreLog: (cb: (ev: LogEvent) => void): Promise<UnlistenFn> =>
-    listen<LogEvent>("restore:log", (e) => cb(e.payload)),
+  onBackupProgress: (cb: (ev: ProgressEvent) => void): Promise<UnlistenFn> =>
+    listen<ProgressEvent>("backup:progress", (e) => cb(e.payload)),
+  onRestoreProgress: (cb: (ev: ProgressEvent) => void): Promise<UnlistenFn> =>
+    listen<ProgressEvent>("restore:progress", (e) => cb(e.payload)),
 
   pickFolder: async (defaultPath?: string | null): Promise<string | null> => {
     const selected = await open({
@@ -55,12 +66,14 @@ export const api = {
     return typeof selected === "string" ? selected : null;
   },
 
-  pickBackupFile: async (defaultPath?: string | null): Promise<string | null> => {
+  pickBackupFile: async (
+    defaultPath?: string | null
+  ): Promise<string | null> => {
     const selected = await open({
       directory: false,
       multiple: false,
       defaultPath: defaultPath || undefined,
-      filters: [{ name: "Bakvo Backup", extensions: ["gz", "enc"] }],
+      filters: [{ name: "HyperVault Backup", extensions: ["gz", "enc"] }],
     });
     return typeof selected === "string" ? selected : null;
   },

@@ -19,6 +19,34 @@ export interface ProfileInput {
   uri?: string;
 }
 
+export type CloudProvider = "cloudflare-r2" | "aws-s3" | "custom-s3";
+
+export interface CloudTarget {
+  id: string;
+  name: string;
+  provider: CloudProvider;
+  bucket: string;
+  region: string;
+  endpoint?: string | null;
+  prefix?: string | null;
+  maskedAccessKey: string;
+  createdAt: string;
+}
+
+export interface CloudTargetInput {
+  id?: string;
+  name: string;
+  provider: CloudProvider;
+  bucket: string;
+  region: string;
+  endpoint?: string | null;
+  prefix?: string | null;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+}
+
+export type StorageDestination = "local" | "cloud" | "both";
+
 export interface AppSettings {
   mongodumpPath?: string | null;
   mongorestorePath?: string | null;
@@ -28,6 +56,7 @@ export interface AppSettings {
 export interface ToolInfo {
   name: string;
   found: boolean;
+  source: "bundled" | "managed" | "custom" | "system" | "missing";
   path?: string | null;
   version?: string | null;
 }
@@ -41,19 +70,26 @@ export interface ToolsStatus {
 
 export interface BackupOptions {
   profileId: string;
-  outputDir: string;
+  destination: StorageDestination;
+  outputDir?: string;
+  cloudTargetId?: string;
   secondaryPreferred: boolean;
   gzip: boolean;
+  oplog: boolean;
+  parallelCollections: number;
   encrypt: boolean;
   passphrase?: string;
 }
 
 export interface BackupResult {
-  filePath: string;
+  filePath?: string | null;
   fileName: string;
   sizeBytes: number;
   encrypted: boolean;
   durationMs: number;
+  collectionsDumped: number;
+  totalDocuments: number;
+  cloudLocation?: string | null;
 }
 
 export interface RestoreOptions {
@@ -66,6 +102,8 @@ export interface RestoreOptions {
 
 export interface RestoreResult {
   durationMs: number;
+  collectionsRestored: number;
+  totalDocuments: number;
 }
 
 export interface HistoryItem {
@@ -76,10 +114,38 @@ export interface HistoryItem {
   encrypted: boolean;
 }
 
-export interface LogEvent {
-  level: "info" | "warn" | "error" | "success";
-  message: string;
-  timestamp: string;
+export interface CollectionProgress {
+  name: string;
+  status: "pending" | "active" | "done";
+  currentDocs: number;
+  totalDocs: number;
+  percent: number;
+}
+
+export interface ProgressEvent {
+  operation: "backup" | "restore";
+  phase:
+    | "initializing"
+    | "dumping"
+    | "encrypting"
+    | "uploading"
+    | "decrypting"
+    | "restoring"
+    | "done"
+    | "error"
+    | "cancelled";
+  activeCollection?: string | null;
+  collections: CollectionProgress[];
+  completedCollections: number;
+  totalCollections: number;
+  docsProcessed: number;
+  docsTotal: number;
+  overallPercent: number;
+  elapsedMs: number;
+  etaMs?: number | null;
+  bytesDone?: number | null;
+  bytesTotal?: number | null;
+  detail?: string | null;
 }
 
 export interface TestConnectionResult {

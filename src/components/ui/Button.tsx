@@ -3,6 +3,7 @@ import styles from "@/styles/ui/Button.module.css";
 
 export type ButtonVariant =
   | "primary"
+  | "accent"
   | "secondary"
   | "danger"
   | "dangerOutline"

@@ -3,15 +3,14 @@ use crate::providers::mongodb;
 use crate::redact::{mask_host_from_uri, redact_uri};
 use crate::settings::load_settings;
 use crate::tools::resolve_tool_path;
+use crate::vault;
 use chrono::Utc;
-use keyring::Entry;
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
-
-const KEYRING_SERVICE: &str = "com.bakvo.app";
 
 fn profiles_file_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
@@ -20,6 +19,61 @@ fn profiles_file_path(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
     fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app data dir: {e}"))?;
     Ok(dir.join("profiles.json"))
+}
+
+fn collection_stats_file_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Failed to create app data dir: {e}"))?;
+    Ok(dir.join("collection_stats.json"))
+}
+
+fn load_all_collection_stats(app: &AppHandle) -> HashMap<String, HashMap<String, u64>> {
+    let Ok(path) = collection_stats_file_path(app) else {
+        return HashMap::new();
+    };
+    let Ok(content) = fs::read_to_string(&path) else {
+        return HashMap::new();
+    };
+    serde_json::from_str(&content).unwrap_or_default()
+}
+
+pub fn load_profile_collection_stats(app: &AppHandle, profile_id: &str) -> HashMap<String, u64> {
+    load_all_collection_stats(app)
+        .remove(profile_id)
+        .unwrap_or_default()
+}
+
+pub fn save_profile_collection_stats(
+    app: &AppHandle,
+    profile_id: &str,
+    counts: HashMap<String, u64>,
+) {
+    if counts.is_empty() {
+        return;
+    }
+    let Ok(path) = collection_stats_file_path(app) else {
+        return;
+    };
+    let mut all = load_all_collection_stats(app);
+    all.insert(profile_id.to_string(), counts);
+    if let Ok(content) = serde_json::to_string(&all) {
+        let _ = fs::write(&path, content);
+    }
+}
+
+fn delete_profile_collection_stats(app: &AppHandle, profile_id: &str) {
+    let Ok(path) = collection_stats_file_path(app) else {
+        return;
+    };
+    let mut all = load_all_collection_stats(app);
+    if all.remove(profile_id).is_some()
+        && let Ok(content) = serde_json::to_string(&all)
+    {
+        let _ = fs::write(&path, content);
+    }
 }
 
 pub fn load_profiles(app: &AppHandle) -> Result<Vec<Profile>, String> {
@@ -39,29 +93,16 @@ pub fn save_profiles(app: &AppHandle, profiles: &[Profile]) -> Result<(), String
     fs::write(&path, content).map_err(|e| format!("Failed to write profiles.json: {e}"))
 }
 
-fn keyring_entry(profile_id: &str) -> Result<Entry, String> {
-    Entry::new(KEYRING_SERVICE, &format!("profile:{profile_id}"))
-        .map_err(|e| format!("Failed to access OS Keychain: {e}"))
+pub fn store_profile_uri(app: &AppHandle, profile_id: &str, uri: &str) -> Result<(), String> {
+    vault::set_secret(app, &format!("profile:{profile_id}"), uri.trim())
 }
 
-pub fn store_profile_uri(profile_id: &str, uri: &str) -> Result<(), String> {
-    let entry = keyring_entry(profile_id)?;
-    entry
-        .set_password(uri.trim())
-        .map_err(|e| format!("Failed to save connection URI to OS Keychain: {e}"))
+pub fn get_profile_uri(app: &AppHandle, profile_id: &str) -> Result<String, String> {
+    vault::get_secret(app, &format!("profile:{profile_id}"))
 }
 
-pub fn get_profile_uri(profile_id: &str) -> Result<String, String> {
-    let entry = keyring_entry(profile_id)?;
-    entry
-        .get_password()
-        .map_err(|e| format!("Failed to read connection URI from OS Keychain: {e}"))
-}
-
-fn delete_profile_uri(profile_id: &str) {
-    if let Ok(entry) = keyring_entry(profile_id) {
-        let _ = entry.delete_credential();
-    }
+fn delete_profile_uri(app: &AppHandle, profile_id: &str) {
+    vault::delete_secret(app, &format!("profile:{profile_id}"));
 }
 
 pub fn update_last_backup_timestamp(app: &AppHandle, profile_id: &str) -> Result<(), String> {
@@ -95,7 +136,7 @@ pub fn save_profile(app: AppHandle, input: ProfileInput) -> Result<Profile, Stri
             .ok_or_else(|| "Profile not found".to_string())?;
 
         if let Some(uri) = input.uri.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
-            store_profile_uri(&existing_id, uri)?;
+            store_profile_uri(&app, &existing_id, uri)?;
             profiles[idx].masked_host = mask_host_from_uri(uri);
         }
 
@@ -115,7 +156,7 @@ pub fn save_profile(app: AppHandle, input: ProfileInput) -> Result<Profile, Stri
             .ok_or_else(|| "Connection URI is required for a new profile".to_string())?;
 
         let id = Uuid::new_v4().to_string();
-        store_profile_uri(&id, uri)?;
+        store_profile_uri(&app, &id, uri)?;
 
         let profile = Profile {
             id,
@@ -142,17 +183,18 @@ pub fn delete_profile(app: AppHandle, profile_id: String) -> Result<(), String> 
         return Err("Profile not found".to_string());
     }
     save_profiles(&app, &profiles)?;
-    delete_profile_uri(&profile_id);
+    delete_profile_uri(&app, &profile_id);
+    delete_profile_collection_stats(&app, &profile_id);
     Ok(())
 }
 
 #[tauri::command]
 pub async fn test_connection(app: AppHandle, profile_id: String) -> Result<TestConnectionResult, String> {
     let settings = load_settings(&app).unwrap_or_default();
-    let mongodump_path = resolve_tool_path("mongodump", settings.mongodump_path.as_deref())
-        .ok_or_else(|| "mongodump binary not found. Please install mongodb-database-tools or configure its path in Settings.".to_string())?;
+    let (mongodump_path, _) = resolve_tool_path(&app, "mongodump", settings.mongodump_path.as_deref())
+        .ok_or_else(|| "mongodump binary not found. Use Install Built-in Tools or configure its path in Settings.".to_string())?;
 
-    let uri = get_profile_uri(&profile_id)?;
+    let uri = get_profile_uri(&app, &profile_id)?;
     let started = Instant::now();
 
     match mongodb::test_connection(&mongodump_path, &uri).await {

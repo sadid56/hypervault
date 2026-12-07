@@ -1,5 +1,5 @@
 {
-  "name": "bakvo",
+  "name": "hypervault",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,6 +8,7 @@
     "build": "tsc && vite build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "prepare:tools": "node scripts/fetch-mongo-tools.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },

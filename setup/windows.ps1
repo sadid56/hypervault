@@ -4,21 +4,21 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Repo = "sadid56/bakvo"
-$DisplayName = "Bakvo"
+$Repo = "sadid56/HyperVault"
+$DisplayName = "HyperVault"
 
 function Show-Help {
-    Write-Host "Bakvo Windows Installer Script"
+    Write-Host "HyperVault Windows Installer Script"
     Write-Host "Usage:"
     Write-Host "  setup\windows.ps1 [-Uninstall] [-Help]"
     Write-Host ""
     Write-Host "Options:"
     Write-Host "  (default)    Install or update to the latest Windows release"
-    Write-Host "  -Uninstall   Uninstall Bakvo"
+    Write-Host "  -Uninstall   Uninstall HyperVault"
     Write-Host "  -Help        Show this help message"
 }
 
-function Uninstall-Bakvo {
+function Uninstall-HyperVault {
     Write-Host "Uninstalling $DisplayName from Windows..."
     $regPaths = @(
         "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*",
@@ -66,9 +66,9 @@ function Uninstall-Bakvo {
     Write-Host "$DisplayName uninstalled successfully!"
 }
 
-function Install-Bakvo {
+function Install-HyperVault {
     Write-Host "Checking latest releases of $DisplayName on GitHub..."
-    $headers = @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "Bakvo-Setup" }
+    $headers = @{ "Accept" = "application/vnd.github+json"; "User-Agent" = "HyperVault-Setup" }
     $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=10" -Headers $headers
 
     $selectedAsset = $null
@@ -103,9 +103,9 @@ function Install-Bakvo {
     }
 
     try {
-        $running = Get-Process -Name "Bakvo" -ErrorAction SilentlyContinue
+        $running = Get-Process -Name "HyperVault" -ErrorAction SilentlyContinue
         if ($running) {
-            Write-Host "Closing running Bakvo instance before updating..."
+            Write-Host "Closing running HyperVault instance before updating..."
             $running | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 600
         }
@@ -128,7 +128,7 @@ function Install-Bakvo {
 if ($Help) {
     Show-Help
 } elseif ($Uninstall) {
-    Uninstall-Bakvo
+    Uninstall-HyperVault
 } else {
-    Install-Bakvo
+    Install-HyperVault
 }

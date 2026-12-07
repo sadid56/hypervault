@@ -41,7 +41,6 @@
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  font-family: var(--font-mono);
   font-size: 11.5px;
 }
 

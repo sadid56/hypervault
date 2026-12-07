@@ -1,18 +1,18 @@
 #!/bin/bash
 
-REPO="sadid56/bakvo"
-DISPLAY_NAME="Bakvo"
-APP_BUNDLE_TARGET="/Applications/Bakvo.app"
-BUNDLE_ID="com.bakvo.app"
+REPO="sadid56/HyperVault"
+DISPLAY_NAME="HyperVault"
+APP_BUNDLE_TARGET="/Applications/HyperVault.app"
+BUNDLE_ID="com.hypervault.app"
 
 show_help() {
-    echo "Bakvo macOS Installer Script"
+    echo "HyperVault macOS Installer Script"
     echo "Usage:"
     echo "  setup/mac.sh [option]"
     echo ""
     echo "Options:"
     echo "  (no option)  Install or update to the latest macOS release"
-    echo "  --uninstall  Uninstall Bakvo from /Applications"
+    echo "  --uninstall  Uninstall HyperVault from /Applications"
     echo "  --help, -h   Show this help message"
 }
 
@@ -89,7 +89,7 @@ install_mac() {
     MOUNT_POINT=$(echo "$MOUNT_INFO" | grep -o '/Volumes/[^ ]*')
 
     if [ -z "$MOUNT_POINT" ]; then
-        MOUNT_POINT="/Volumes/Bakvo"
+        MOUNT_POINT="/Volumes/HyperVault"
         hdiutil mount -nobrowse "$TEMP_FILE" >/dev/null 2>&1
     fi
 
@@ -101,7 +101,7 @@ install_mac() {
 
     APP_BUNDLE=$(find "$MOUNT_POINT" -maxdepth 2 -name "*.app" | head -n 1)
     if [ -z "$APP_BUNDLE" ]; then
-        echo "Error: Could not find Bakvo.app inside the mounted DMG."
+        echo "Error: Could not find HyperVault.app inside the mounted DMG."
         hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1
         rm -rf "$TEMP_DIR"
         exit 1

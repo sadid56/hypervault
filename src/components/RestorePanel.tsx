@@ -1,10 +1,12 @@
 import { useState } from "preact/hooks";
-import { FileArchive, RotateCcw, Square } from "lucide-preact";
+import { useNavigate } from "react-router-dom";
+import { FileArchive, RotateCcw } from "lucide-preact";
 import { api } from "@/api";
-import type { Profile, RestoreResult } from "@/types";
 import { SafetyLockModal } from "@/components/SafetyLockModal";
-import { Button, Card, Checkbox, Input } from "@/components/ui";
+import { Button, Checkbox, Input } from "@/components/ui";
+import { useAppStore } from "@/store/useAppStore";
 import styles from "@/styles/Panel.module.css";
+import type { Profile } from "@/types";
 
 interface RestorePanelProps {
   profile: Profile;
@@ -13,7 +15,6 @@ interface RestorePanelProps {
   onChangeFilePath: (path: string) => void;
   toolsReady: boolean;
   isRunning: boolean;
-  onRunningChange: (running: boolean) => void;
 }
 
 export function RestorePanel({
@@ -23,48 +24,49 @@ export function RestorePanel({
   onChangeFilePath,
   toolsReady,
   isRunning,
-  onRunningChange,
 }: RestorePanelProps) {
+  const navigate = useNavigate();
+  const { startRestore } = useAppStore();
+
   const [dropCollections, setDropCollections] = useState(true);
   const [gzip, setGzip] = useState(true);
   const [passphrase, setPassphrase] = useState("");
   const [showSafetyModal, setShowSafetyModal] = useState(false);
-  const [result, setResult] = useState<RestoreResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const isEncrypted = filePath.trim().endsWith(".enc");
   const requiresSafetyLock = profile.env === "production" || dropCollections;
+  const fileName = filePath.split(/[/\\]/).pop() || filePath;
 
   const handleBrowse = async () => {
     const picked = await api.pickBackupFile(defaultDir || null);
     if (picked) onChangeFilePath(picked);
   };
 
-  const executeRestore = async () => {
+  const executeRestore = () => {
     setShowSafetyModal(false);
     setError(null);
-    setResult(null);
-    onRunningChange(true);
 
-    try {
-      const res = await api.runRestore({
+    startRestore(
+      {
         profileId: profile.id,
         filePath: filePath.trim(),
         dropCollections,
         gzip,
         passphrase: isEncrypted ? passphrase : undefined,
-      });
-      setResult(res);
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      onRunningChange(false);
-    }
+      },
+      {
+        profileName: profile.name,
+        maskedHost: profile.maskedHost,
+        destinationLabel: fileName,
+      }
+    );
+
+    navigate("/operation");
   };
 
   const handleStartClick = () => {
     setError(null);
-    setResult(null);
 
     if (!filePath.trim()) {
       setError("Please select a backup file to restore.");
@@ -78,27 +80,18 @@ export function RestorePanel({
     if (requiresSafetyLock) {
       setShowSafetyModal(true);
     } else {
-      void executeRestore();
+      executeRestore();
     }
   };
 
-  const handleCancel = async () => {
-    await api.cancelActiveOperation();
-  };
-
-  const fileName = filePath.split(/[/\\]/).pop() || filePath;
-
   return (
     <div class={styles.panel}>
-      <Card
-        title="Full Database Restore"
-        subtitle={`Target: ${profile.name} (${profile.maskedHost})`}
-      >
+      <div class={styles.section}>
         <Input
-          label="Backup Archive (.gz or .gz.enc)"
+          label="Backup File"
           mono
           type="text"
-          placeholder="Select backup archive..."
+          placeholder="Select backup file (.gz or .gz.enc)..."
           value={filePath}
           onInput={(e) =>
             onChangeFilePath((e.target as HTMLInputElement).value)
@@ -108,6 +101,7 @@ export function RestorePanel({
             <Button
               variant="secondary"
               size="sm"
+              class={styles.inlineBtn}
               leftIcon={<FileArchive size={14} />}
               onClick={() => void handleBrowse()}
               disabled={isRunning}
@@ -117,73 +111,49 @@ export function RestorePanel({
           }
         />
 
-        <div class={styles.options}>
+        <div class={styles.optionsGrid}>
           <Checkbox
             checked={dropCollections}
             onChange={setDropCollections}
             disabled={isRunning}
-            label={
-              <>
-                Drop existing collections before restoring (<code>--drop</code>)
-              </>
-            }
-            description="Replaces target database state completely (triggers Safety Lock)"
+            label="Replace collections"
+            description="Drops existing data first"
           />
 
           <Checkbox
             checked={gzip}
             onChange={setGzip}
             disabled={isRunning}
-            label={
-              <>
-                Archive is Gzip compressed (<code>--gzip</code>)
-              </>
-            }
+            label="Compressed (Gzip)"
+            description="Archive uses Gzip"
           />
         </div>
 
         {isEncrypted && (
           <Input
-            label="Decryption Passphrase"
+            label="Decryption Password"
             type="password"
-            placeholder="Enter archive passphrase..."
+            placeholder="Enter backup password..."
             value={passphrase}
             onInput={(e) => setPassphrase((e.target as HTMLInputElement).value)}
             disabled={isRunning}
           />
         )}
+      </div>
 
-        <div class={styles.actions}>
-          {!isRunning ? (
-            <Button
-              variant={profile.env === "production" ? "danger" : "primary"}
-              size="md"
-              leftIcon={<RotateCcw size={15} />}
-              disabled={!toolsReady || !filePath.trim()}
-              onClick={handleStartClick}
-            >
-              Restore to {profile.name}
-            </Button>
-          ) : (
-            <Button
-              variant="danger"
-              size="md"
-              leftIcon={<Square size={14} />}
-              onClick={() => void handleCancel()}
-            >
-              Cancel Restore
-            </Button>
-          )}
-        </div>
+      <div class={styles.actions}>
+        <Button
+          variant={profile.env === "production" ? "danger" : "primary"}
+          size="md"
+          leftIcon={<RotateCcw size={15} />}
+          disabled={!toolsReady || isRunning || !filePath.trim()}
+          onClick={handleStartClick}
+        >
+          Restore to {profile.name}
+        </Button>
+      </div>
 
-        {result && (
-          <div class={styles.statusOk}>
-            Restore completed in {(result.durationMs / 1000).toFixed(2)}s
-          </div>
-        )}
-
-        {error && <div class={styles.statusErr}>{error}</div>}
-      </Card>
+      {error && <div class={styles.statusErr}>{error}</div>}
 
       {showSafetyModal && (
         <SafetyLockModal
@@ -191,7 +161,7 @@ export function RestorePanel({
           dropCollections={dropCollections}
           fileName={fileName}
           onCancel={() => setShowSafetyModal(false)}
-          onConfirm={() => void executeRestore()}
+          onConfirm={executeRestore}
         />
       )}
     </div>

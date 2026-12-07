@@ -1,4 +1,4 @@
-name: "Publish Bakvo Release"
+name: "Publish HyperVault Release"
 
 on:
   push:
@@ -70,6 +70,9 @@ jobs:
 
       - name: Install Node Dependencies
         run: pnpm install --no-frozen-lockfile
+
+      - name: Fetch Bundled MongoDB Database Tools
+        run: node scripts/fetch-mongo-tools.mjs --targets=${{ matrix.target }}
 
       - name: Type-check and build frontend
         run: pnpm build
@@ -244,6 +247,15 @@ jobs:
       - name: Install Node Dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Fetch Bundled MongoDB Database Tools
+        run: |
+          if [ "${{ matrix.platform }}" = "macos-15-intel" ]; then
+            node scripts/fetch-mongo-tools.mjs --targets=x86_64-apple-darwin,aarch64-apple-darwin
+          else
+            node scripts/fetch-mongo-tools.mjs --targets=${{ matrix.target }}
+          fi
+        shell: bash
+
       - name: Build & Publish Release Artifacts
         uses: tauri-apps/tauri-action@v0
         env:
@@ -253,8 +265,8 @@ jobs:
         with:
           projectPath: src-tauri
           tagName: ${{ needs.prepare-release.outputs.tag }}
-          releaseName: "Bakvo ${{ needs.prepare-release.outputs.tag }}"
-          releaseBody: "Official Bakvo Production Release for Linux, Windows, and macOS."
+          releaseName: "HyperVault ${{ needs.prepare-release.outputs.tag }}"
+          releaseBody: "Official HyperVault Production Release for Linux, Windows, and macOS."
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

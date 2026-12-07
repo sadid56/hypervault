@@ -26,23 +26,35 @@
 }
 
 .primary {
-  background: var(--accent);
-  color: var(--text-on-accent);
-  border-color: transparent;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-border);
+  box-shadow: 0 1px 8px rgba(2, 132, 199, 0.22);
 }
 
 .primary:hover:not(:disabled) {
+  background: var(--btn-primary-hover);
+}
+
+.accent {
   background: var(--accent-hover);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.accent:hover:not(:disabled) {
+  opacity: 0.92;
 }
 
 .secondary {
   background: var(--bg-surface);
   color: var(--text-primary);
-  border-color: var(--border-strong);
+  border-color: var(--border-subtle);
 }
 
 .secondary:hover:not(:disabled) {
   background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
 }
 
 .danger {

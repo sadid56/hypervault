@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{oneshot, Mutex};
+use tokio::sync::{watch, Mutex};
 
 #[derive(Default)]
 pub struct ProcessManager {
@@ -8,23 +8,23 @@ pub struct ProcessManager {
 }
 
 struct ActiveJob {
-    cancel_tx: oneshot::Sender<()>,
-    cleanup_path: Option<PathBuf>,
+    cancel_tx: watch::Sender<bool>,
+    cleanup_paths: Vec<PathBuf>,
 }
 
 impl ProcessManager {
     pub async fn start_job(
         &self,
-        cleanup_path: Option<PathBuf>,
-    ) -> Result<oneshot::Receiver<()>, String> {
+        cleanup_paths: Vec<PathBuf>,
+    ) -> Result<watch::Receiver<bool>, String> {
         let mut guard = self.inner.lock().await;
         if guard.is_some() {
             return Err("Another backup or restore operation is already running".to_string());
         }
-        let (tx, rx) = oneshot::channel();
+        let (tx, rx) = watch::channel(false);
         *guard = Some(ActiveJob {
             cancel_tx: tx,
-            cleanup_path,
+            cleanup_paths,
         });
         Ok(rx)
     }
@@ -37,8 +37,8 @@ impl ProcessManager {
     pub async fn cancel_active(&self) -> Result<bool, String> {
         let mut guard = self.inner.lock().await;
         if let Some(job) = guard.take() {
-            let _ = job.cancel_tx.send(());
-            if let Some(path) = job.cleanup_path {
+            let _ = job.cancel_tx.send(true);
+            for path in job.cleanup_paths {
                 if path.exists() {
                     let _ = std::fs::remove_file(&path);
                 }

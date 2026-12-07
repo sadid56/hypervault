@@ -2,15 +2,24 @@ import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { BackupPanel } from "@/components/BackupPanel";
 import { HistoryList } from "@/components/HistoryList";
 import { RestorePanel } from "@/components/RestorePanel";
+import { StoragePage } from "@/components/StoragePage";
+import type { useAutoUpdater } from "@/hooks/useAutoUpdater";
+import { OperationPage } from "@/pages/OperationPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { useAppStore } from "@/store/useAppStore";
 import type { Profile } from "@/types";
 
 interface AppRoutesProps {
-  activeProfile: Profile;
+  activeProfile: Profile | null;
   toolsReady: boolean;
+  updater: ReturnType<typeof useAutoUpdater>;
 }
 
-export function AppRoutes({ activeProfile, toolsReady }: AppRoutesProps) {
+export function AppRoutes({
+  activeProfile,
+  toolsReady,
+  updater,
+}: AppRoutesProps) {
   const navigate = useNavigate();
   const {
     outputDir,
@@ -19,7 +28,6 @@ export function AppRoutes({ activeProfile, toolsReady }: AppRoutesProps) {
     isRunning,
     setOutputDir,
     setRestoreFilePath,
-    setIsRunning,
     refreshHistory,
   } = useAppStore();
 
@@ -29,29 +37,34 @@ export function AppRoutes({ activeProfile, toolsReady }: AppRoutesProps) {
       <Route
         path="/backup"
         element={
-          <BackupPanel
-            profile={activeProfile}
-            outputDir={outputDir}
-            onChangeOutputDir={setOutputDir}
-            toolsReady={toolsReady}
-            isRunning={isRunning}
-            onRunningChange={setIsRunning}
-            onBackupComplete={() => void refreshHistory(outputDir)}
-          />
+          activeProfile ? (
+            <BackupPanel
+              profile={activeProfile}
+              outputDir={outputDir}
+              onChangeOutputDir={setOutputDir}
+              toolsReady={toolsReady}
+              isRunning={isRunning}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
         }
       />
       <Route
         path="/restore"
         element={
-          <RestorePanel
-            profile={activeProfile}
-            defaultDir={outputDir}
-            filePath={restoreFilePath}
-            onChangeFilePath={setRestoreFilePath}
-            toolsReady={toolsReady}
-            isRunning={isRunning}
-            onRunningChange={setIsRunning}
-          />
+          activeProfile ? (
+            <RestorePanel
+              profile={activeProfile}
+              defaultDir={outputDir}
+              filePath={restoreFilePath}
+              onChangeFilePath={setRestoreFilePath}
+              toolsReady={toolsReady}
+              isRunning={isRunning}
+            />
+          ) : (
+            <Navigate to="/" replace />
+          )
         }
       />
       <Route
@@ -68,6 +81,9 @@ export function AppRoutes({ activeProfile, toolsReady }: AppRoutesProps) {
           />
         }
       />
+      <Route path="/storage" element={<StoragePage />} />
+      <Route path="/operation" element={<OperationPage />} />
+      <Route path="/settings" element={<SettingsPage updater={updater} />} />
       <Route path="*" element={<Navigate to="/backup" replace />} />
     </Routes>
   );

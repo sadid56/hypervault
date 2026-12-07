@@ -10,9 +10,24 @@ interface ProfileModalProps {
 }
 
 const ENV_OPTIONS = [
-  { value: "local", label: "Local (Green)" },
-  { value: "staging", label: "Staging (Amber)" },
-  { value: "production", label: "Production (Red)" },
+  {
+    value: "local",
+    label: "Local",
+    description: "Local development database",
+    dotColor: "var(--env-local)",
+  },
+  {
+    value: "staging",
+    label: "Staging",
+    description: "Pre-production / QA environment",
+    dotColor: "var(--env-staging)",
+  },
+  {
+    value: "production",
+    label: "Production",
+    description: "Live database (enables Safety Lock)",
+    dotColor: "var(--env-prod)",
+  },
 ];
 
 export function ProfileModal({
@@ -142,30 +157,28 @@ export function ProfileModal({
           label="Environment"
           value={env}
           options={ENV_OPTIONS}
-          onChange={(e) =>
-            setEnv((e.target as HTMLSelectElement).value as Environment)
-          }
+          onChange={(val) => setEnv(val as Environment)}
         />
 
         <Input
           label={
             isEdit
-              ? "MongoDB Connection URI (leave blank to keep stored Keychain URI)"
+              ? "MongoDB Connection URI (leave blank to keep stored URI)"
               : "MongoDB Connection URI"
           }
           type="password"
           mono
           placeholder={
             isEdit
-              ? "Stored securely in OS Keychain"
+              ? "Stored securely in encrypted vault"
               : "mongodb+srv://user:pass@cluster0.mongodb.net/mydb"
           }
           value={uri}
           onInput={(e) => setUri((e.target as HTMLInputElement).value)}
           hint={
             <>
-              Stored exclusively in your OS Keychain under{" "}
-              <code>com.bakvo.app</code>. Never written to plain text.
+              Encrypted locally with AES-256-GCM inside your HyperVault vault.
+              Never written to plain text.
             </>
           }
         />

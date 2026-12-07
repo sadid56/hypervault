@@ -16,13 +16,14 @@ pub fn redact_uri(input: &str, raw_uri: Option<&str>) -> String {
         .replace_all(input, "${1}***:***@")
         .into_owned();
 
-    if let Some(uri) = raw_uri {
-        if !uri.is_empty() && out.contains(uri) {
-            let masked = uri_cred_regex()
-                .replace_all(uri, "${1}***:***@")
-                .into_owned();
-            out = out.replace(uri, &masked);
-        }
+    if let Some(uri) = raw_uri
+        && !uri.is_empty()
+        && out.contains(uri)
+    {
+        let masked = uri_cred_regex()
+            .replace_all(uri, "${1}***:***@")
+            .into_owned();
+        out = out.replace(uri, &masked);
     }
     out
 }

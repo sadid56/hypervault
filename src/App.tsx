@@ -1,45 +1,47 @@
 import { useEffect } from "preact/hooks";
-import { CheckCircle2, Edit3, PlugZap, XCircle } from "lucide-preact";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, Edit3, PlugZap } from "lucide-preact";
+import appIcon from "@/assets/icon.svg";
 import { api } from "@/api";
-import { LogConsole } from "@/components/LogConsole";
+import { CloudTargetModal } from "@/components/CloudTargetModal";
 import { ProfileModal } from "@/components/ProfileModal";
-import { SettingsModal } from "@/components/SettingsModal";
 import { Sidebar } from "@/components/Sidebar";
 import { ToolStatusBanner } from "@/components/ToolStatusBanner";
-import { UpdateModal } from "@/components/global/UpdateModal";
-import { Badge, Button, Tabs } from "@/components/ui";
+import { Badge, Button, Tabs, ToastContainer } from "@/components/ui";
 import { useAutoUpdater } from "@/hooks/useAutoUpdater";
 import { AppRoutes } from "@/routes/AppRoutes";
 import { useAppStore } from "@/store/useAppStore";
+import { toast } from "@/store/useToastStore";
 import styles from "@/styles/App.module.css";
 
 export default function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const {
     profiles,
     selectedId,
+    cloudTargets,
     toolsStatus,
-    settings,
     history,
-    logs,
+    isRunning,
     testingConn,
-    connResult,
     profileModalOpen,
     editingProfile,
-    settingsModalOpen,
-    updateModalOpen,
+    cloudModalOpen,
+    editingCloudTarget,
     init,
     refreshTools,
     selectProfile,
     saveProfile,
     deleteProfile,
-    saveSettings,
+    saveCloudTarget,
+    deleteCloudTarget,
     testConnection,
-    appendLog,
-    clearLogs,
+    setOperationProgress,
     openProfileModal,
     closeProfileModal,
-    setSettingsModalOpen,
-    setUpdateModalOpen,
+    closeCloudModal,
   } = useAppStore();
 
   const updater = useAutoUpdater();
@@ -47,6 +49,8 @@ export default function App() {
 
   const activeProfile =
     profiles.find((p) => p.id === selectedId) ?? profiles[0] ?? null;
+  const isSettingsPage = location.pathname === "/settings";
+  const isOperationPage = location.pathname === "/operation";
 
   useEffect(() => {
     void init();
@@ -54,21 +58,21 @@ export default function App() {
   }, [init, checkForUpdates]);
 
   useEffect(() => {
-    let unlistenBackup: (() => void) | undefined;
-    let unlistenRestore: (() => void) | undefined;
+    let unlistenBackupProg: (() => void) | undefined;
+    let unlistenRestoreProg: (() => void) | undefined;
 
-    void api.onBackupLog(appendLog).then((u) => {
-      unlistenBackup = u;
+    void api.onBackupProgress(setOperationProgress).then((u) => {
+      unlistenBackupProg = u;
     });
-    void api.onRestoreLog(appendLog).then((u) => {
-      unlistenRestore = u;
+    void api.onRestoreProgress(setOperationProgress).then((u) => {
+      unlistenRestoreProg = u;
     });
 
     return () => {
-      unlistenBackup?.();
-      unlistenRestore?.();
+      unlistenBackupProg?.();
+      unlistenRestoreProg?.();
     };
-  }, [appendLog]);
+  }, [setOperationProgress]);
 
   const toolsReady = Boolean(
     toolsStatus?.mongodump.found && toolsStatus?.mongorestore.found
@@ -79,14 +83,25 @@ export default function App() {
       <Sidebar
         profiles={profiles}
         selectedId={activeProfile?.id ?? null}
+        isSettingsActive={isSettingsPage}
         updateAvailable={updater.updateAvailable}
-        onSelect={selectProfile}
-        onAddProfile={() => openProfileModal(null)}
-        onOpenSettings={() => setSettingsModalOpen(true)}
-        onOpenUpdates={() => {
-          setUpdateModalOpen(true);
-          void updater.checkForUpdates(false);
+        onSelect={(id) => {
+          selectProfile(id);
+          if (isSettingsPage || (isOperationPage && !isRunning)) {
+            navigate("/backup");
+          }
         }}
+        onAddProfile={() => openProfileModal(null)}
+        onEditProfile={(profile) => openProfileModal(profile)}
+        onDeleteProfile={async (profile) => {
+          try {
+            await deleteProfile(profile.id);
+            toast.success("Database Deleted", `Removed ${profile.name}`);
+          } catch (err) {
+            toast.error("Delete Failed", String(err));
+          }
+        }}
+        onOpenSettings={() => navigate("/settings")}
       />
 
       <main class={styles.main}>
@@ -94,11 +109,44 @@ export default function App() {
           <ToolStatusBanner
             status={toolsStatus}
             onRefresh={() => void refreshTools()}
-            onOpenSettings={() => setSettingsModalOpen(true)}
+            onOpenSettings={() => navigate("/settings")}
           />
         )}
 
-        {activeProfile ? (
+        {isSettingsPage ? (
+          <>
+            <header class={styles.header}>
+              <div class={styles.headerLeft}>
+                <h1 class={styles.profileTitle}>Preferences &amp; Updates</h1>
+              </div>
+              <div class={styles.headerActions}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<ArrowLeft size={13} />}
+                  onClick={() => navigate("/backup")}
+                >
+                  Back
+                </Button>
+              </div>
+            </header>
+            <div class={styles.content}>
+              <AppRoutes
+                activeProfile={activeProfile}
+                toolsReady={toolsReady}
+                updater={updater}
+              />
+            </div>
+          </>
+        ) : isOperationPage ? (
+          <div class={styles.content}>
+            <AppRoutes
+              activeProfile={activeProfile}
+              toolsReady={toolsReady}
+              updater={updater}
+            />
+          </div>
+        ) : activeProfile ? (
           <>
             <header class={styles.header}>
               <div class={styles.headerLeft}>
@@ -110,24 +158,6 @@ export default function App() {
               </div>
 
               <div class={styles.headerActions}>
-                {connResult && (
-                  <span
-                    class={`${styles.connStatus} ${
-                      connResult.ok ? styles.connOk : styles.connErr
-                    }`}
-                    title={connResult.message}
-                  >
-                    {connResult.ok ? (
-                      <CheckCircle2 size={13} />
-                    ) : (
-                      <XCircle size={13} />
-                    )}
-                    {connResult.ok
-                      ? `Connected (${connResult.durationMs}ms)`
-                      : connResult.message}
-                  </span>
-                )}
-
                 <Button
                   variant="secondary"
                   size="sm"
@@ -154,6 +184,7 @@ export default function App() {
                 { to: "/backup", label: "Backup" },
                 { to: "/restore", label: "Restore" },
                 { to: "/history", label: `History (${history.length})` },
+                { to: "/storage", label: `Cloud Storage (${cloudTargets.length})` },
               ]}
             />
 
@@ -161,27 +192,27 @@ export default function App() {
               <AppRoutes
                 activeProfile={activeProfile}
                 toolsReady={toolsReady}
+                updater={updater}
               />
             </div>
           </>
         ) : (
           <div class={styles.emptyState}>
-            <h2 class={styles.emptyTitle}>Welcome to Bakvo</h2>
-            <p>
-              Add a MongoDB connection profile to perform encrypted or
-              compressed backups and safe restores.
+            <img src={appIcon} alt="HyperVault" class={styles.emptyIconImg} />
+            <h2 class={styles.emptyTitle}>Welcome to HyperVault</h2>
+            <p class={styles.emptyDesc}>
+              Save a MongoDB connection profile securely in your encrypted vault to
+              run fast backups to a local folder, Cloudflare R2, or AWS S3.
             </p>
             <Button
               variant="primary"
               size="md"
               onClick={() => openProfileModal(null)}
             >
-              + Add Connection Profile
+              + Add Database Profile
             </Button>
           </div>
         )}
-
-        <LogConsole logs={logs} onClear={clearLogs} />
       </main>
 
       {profileModalOpen && (
@@ -193,29 +224,16 @@ export default function App() {
         />
       )}
 
-      {settingsModalOpen && (
-        <SettingsModal
-          settings={settings}
-          toolsStatus={toolsStatus}
-          onClose={() => setSettingsModalOpen(false)}
-          onSave={saveSettings}
+      {cloudModalOpen && (
+        <CloudTargetModal
+          target={editingCloudTarget}
+          onClose={closeCloudModal}
+          onSave={saveCloudTarget}
+          onDelete={deleteCloudTarget}
         />
       )}
 
-      {updateModalOpen && (
-        <UpdateModal
-          currentVersion={updater.currentVersion}
-          checking={updater.checking}
-          updateAvailable={updater.updateAvailable}
-          updateInfo={updater.updateInfo}
-          installing={updater.installing}
-          downloadProgress={updater.downloadProgress}
-          error={updater.error}
-          onCheck={() => void updater.checkForUpdates(false)}
-          onInstall={() => void updater.installUpdate()}
-          onClose={() => setUpdateModalOpen(false)}
-        />
-      )}
+      <ToastContainer />
     </div>
   );
 }

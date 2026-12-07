@@ -1,14 +1,17 @@
 mod backup;
+mod cloud;
 mod crypto;
 mod history;
 mod models;
 mod process;
 mod profiles;
+mod progress;
 mod providers;
 mod redact;
 mod restore;
 mod settings;
 mod tools;
+mod vault;
 
 use process::ProcessManager;
 
@@ -23,12 +26,17 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             tools::detect_tools,
+            tools::install_builtin_tools,
             settings::get_settings,
             settings::save_settings,
             profiles::list_profiles,
             profiles::save_profile,
             profiles::delete_profile,
             profiles::test_connection,
+            cloud::list_cloud_targets,
+            cloud::save_cloud_target,
+            cloud::delete_cloud_target,
+            cloud::test_cloud_target,
             backup::run_backup,
             restore::run_restore,
             process::cancel_active_operation,

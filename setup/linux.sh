@@ -1,21 +1,21 @@
 #!/bin/bash
 
-REPO="sadid56/bakvo"
+REPO="sadid56/HyperVault"
 BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons"
-APP_NAME="bakvo"
-DISPLAY_NAME="Bakvo"
-ICON_URL="https://raw.githubusercontent.com/${REPO}/main/src-tauri/icons/128x128.png"
+APP_NAME="hypervault"
+DISPLAY_NAME="HyperVault"
+ICON_URL="https://raw.githubusercontent.com/${REPO}/main/src/assets/icon.svg"
 
 show_help() {
-    echo "Bakvo Linux Installer Script"
+    echo "HyperVault Linux Installer Script"
     echo "Usage:"
     echo "  setup/linux.sh [option]"
     echo ""
     echo "Options:"
     echo "  (no option)  Install or update to the latest Linux release"
-    echo "  --uninstall  Uninstall Bakvo from your user directories"
+    echo "  --uninstall  Uninstall HyperVault from your user directories"
     echo "  --help, -h   Show this help message"
 }
 
@@ -32,9 +32,9 @@ uninstall_linux() {
         echo "Removed desktop entry from $DESKTOP_DIR/$APP_NAME.desktop"
     fi
 
-    if [ -f "$ICON_DIR/$APP_NAME.png" ]; then
-        rm "$ICON_DIR/$APP_NAME.png"
-        echo "Removed icon from $ICON_DIR/$APP_NAME.png"
+    if [ -f "$ICON_DIR/$APP_NAME.svg" ]; then
+        rm "$ICON_DIR/$APP_NAME.svg"
+        echo "Removed icon from $ICON_DIR/$APP_NAME.svg"
     fi
 
     if command -v update-desktop-database >/dev/null 2>&1; then
@@ -158,14 +158,14 @@ install_linux() {
         chmod +x "$BIN_DIR/$APP_NAME"
     fi
 
-    curl -fsSL -o "$ICON_DIR/$APP_NAME.png" "$ICON_URL" >/dev/null 2>&1 || true
+    curl -fsSL -o "$ICON_DIR/$APP_NAME.svg" "$ICON_URL" >/dev/null 2>&1 || true
 
     cat <<EOF > "$DESKTOP_DIR/$APP_NAME.desktop"
 [Desktop Entry]
 Name=${DISPLAY_NAME}
 Comment=Cross-Platform Database Backup & Restore
 Exec=${BIN_DIR}/${APP_NAME}
-Icon=${ICON_DIR}/${APP_NAME}.png
+Icon=${ICON_DIR}/${APP_NAME}.svg
 Terminal=false
 Type=Application
 Categories=Utility;Database;

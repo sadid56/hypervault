@@ -79,7 +79,7 @@ async function fetchTarget(target, force) {
     throw new Error(`Failed to download ${spec.url}: HTTP ${resp.status}`);
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(BIN_DIR, ".tmp-"));
+  const tmpDir = fs.mkdtempSync(path.join(BIN_DIR, "tmp-"));
   const archivePath = path.join(tmpDir, spec.type === "tgz" ? "tools.tgz" : "tools.zip");
   const extractDir = path.join(tmpDir, "extract");
   fs.mkdirSync(extractDir, { recursive: true });
@@ -91,15 +91,19 @@ async function fetchTarget(target, force) {
     if (spec.type === "tgz") {
       execFileSync("tar", ["-xzf", archivePath, "-C", extractDir], { stdio: "inherit" });
     } else if (process.platform === "win32") {
-      execFileSync(
-        "powershell",
-        [
-          "-NoProfile",
-          "-Command",
-          `Expand-Archive -Path '${archivePath}' -DestinationPath '${extractDir}' -Force`,
-        ],
-        { stdio: "inherit" }
-      );
+      try {
+        execFileSync("tar", ["-xf", archivePath, "-C", extractDir], { stdio: "inherit" });
+      } catch {
+        execFileSync(
+          "powershell",
+          [
+            "-NoProfile",
+            "-Command",
+            `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${archivePath.replace(/'/g, "''")}', '${extractDir.replace(/'/g, "''")}')`,
+          ],
+          { stdio: "inherit" }
+        );
+      }
     } else {
       execFileSync("unzip", ["-q", archivePath, "-d", extractDir], { stdio: "inherit" });
     }

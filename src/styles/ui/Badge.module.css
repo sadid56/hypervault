@@ -1,0 +1,37 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.upper {
+  text-transform: uppercase;
+}
+
+.local,
+.success {
+  background: var(--env-local-bg);
+  color: var(--env-local);
+}
+
+.staging,
+.warning {
+  background: var(--env-staging-bg);
+  color: var(--env-staging);
+}
+
+.production,
+.danger {
+  background: var(--env-prod-bg);
+  color: var(--env-prod);
+}
+
+.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

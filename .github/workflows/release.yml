@@ -250,7 +250,7 @@ jobs:
       - name: Fetch Bundled MongoDB Database Tools
         run: |
           if [ "${{ matrix.platform }}" = "macos-15-intel" ]; then
-            node scripts/fetch-mongo-tools.mjs --targets=x86_64-apple-darwin,aarch64-apple-darwin
+            node scripts/fetch-mongo-tools.mjs --targets=universal-apple-darwin
           else
             node scripts/fetch-mongo-tools.mjs --targets=${{ matrix.target }}
           fi

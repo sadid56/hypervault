@@ -58,7 +58,33 @@ function findFileRecursive(dir, filename) {
   return null;
 }
 
+async function fetchUniversalMac(force) {
+  const dumpUniversal = path.join(BIN_DIR, "mongodump-universal-apple-darwin");
+  const restoreUniversal = path.join(BIN_DIR, "mongorestore-universal-apple-darwin");
+  if (!force && fs.existsSync(dumpUniversal) && fs.existsSync(restoreUniversal)) {
+    console.log("[prepare:tools] universal-apple-darwin: already present, skipping.");
+    return;
+  }
+
+  await fetchTarget("x86_64-apple-darwin", force);
+  await fetchTarget("aarch64-apple-darwin", force);
+
+  for (const tool of ["mongodump", "mongorestore"]) {
+    const x64Bin = path.join(BIN_DIR, `${tool}-x86_64-apple-darwin`);
+    const armBin = path.join(BIN_DIR, `${tool}-aarch64-apple-darwin`);
+    const outBin = path.join(BIN_DIR, `${tool}-universal-apple-darwin`);
+    execFileSync("lipo", ["-create", x64Bin, armBin, "-output", outBin], {
+      stdio: "inherit",
+    });
+    fs.chmodSync(outBin, 0o755);
+  }
+  console.log("[prepare:tools] Created universal-apple-darwin sidecars via lipo");
+}
+
 async function fetchTarget(target, force) {
+  if (target === "universal-apple-darwin") {
+    return fetchUniversalMac(force);
+  }
   const spec = TARGET_ARCHIVES[target];
   if (!spec) {
     throw new Error(`Unsupported target triple: ${target}`);
